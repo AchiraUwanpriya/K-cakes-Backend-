@@ -136,7 +136,7 @@ namespace ClassSystemAPI.Controllers
                 //    .Any(cs => cs.SubjectID == s.SubjectID))
 
                 .Where(s => s.IsActive &&
-           !db.CourseSubjects.Any(cs => cs.SubjectID == s.SubjectID))
+           !db.CourseSubjects.Any(cs => cs.IsActive && cs.SubjectID == s.SubjectID))
                 .Select(s => new
                 {
                     s.SubjectID,
@@ -243,7 +243,7 @@ namespace ClassSystemAPI.Controllers
                         s.MonthlyFee,
                         s.PaymentDueDay,
                         s.IsActive,
-                        Courses = s.CourseSubjects.Select(cs => new
+                        Courses = s.CourseSubjects.Where(cs => cs.IsActive).Select(cs => new
                         {
                             cs.Course.CourseID,
                             cs.Course.CourseName,
@@ -278,7 +278,7 @@ namespace ClassSystemAPI.Controllers
             if (subject == null)
                 return NotFound();
 
-            db.Subjects.Remove(subject);
+            subject.IsActive = false;
             db.SaveChanges();
 
             return Ok(subject);

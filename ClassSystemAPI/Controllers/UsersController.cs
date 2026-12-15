@@ -1,4 +1,5 @@
 ﻿using ClassSystemAPI.Models;
+using ClassSystemAPI.Helpers;
 using ClassSystemAPI.Models.DTOs;
 using Newtonsoft.Json;
 using System;
@@ -75,11 +76,13 @@ namespace ClassSystemAPI.Controllers
                 return BadRequest(ModelState);
             }
 
+            var username = (request.Username ?? "").Trim();
+
             var user = db.Users
                          .Include(u => u.UserType)
-                         .FirstOrDefault(u => u.Username == request.Username && u.PasswordHash == request.Password);
+                         .FirstOrDefault(u => u.Username == username);
 
-            if (user == null)
+            if (user == null || !PasswordHasher.Verify(request.Password, user.PasswordHash))
             {
                 AddLog(null, "LoginFailed", $"Invalid credentials for username: {request.Username}");
                 return Unauthorized();
@@ -97,6 +100,12 @@ namespace ClassSystemAPI.Controllers
                 };
 
                 return Content(HttpStatusCode.Forbidden, responseObj);
+            }
+
+            // Upgrade an old plain-text password to a hash on the first successful login
+            if (!PasswordHasher.IsHashed(user.PasswordHash))
+            {
+                user.PasswordHash = PasswordHasher.Hash(request.Password);
             }
 
             // Update last login time
@@ -429,6 +438,19 @@ namespace ClassSystemAPI.Controllers
                 AddLog(null, "CreateUserFailed", "Invalid model state");
                 return BadRequest(ModelState);
             }
+
+            user.Username = (user.Username ?? "").Trim();
+
+            if (UsernameTaken(user.Username, null))
+            {
+                AddLog(null, "CreateUserFailed", $"Username already taken: {user.Username}");
+                return BadRequest("This username is already taken");
+            }
+
+            if (string.IsNullOrEmpty(user.PasswordHash))
+                return BadRequest("Password is required");
+
+            user.PasswordHash = PasswordHasher.Hash(user.PasswordHash);
 
             db.Users.Add(user);
             db.SaveChanges();
@@ -782,7 +804,10 @@ namespace ClassSystemAPI.Controllers
             var previousUserTypeId = existingUser.UserTypeID;
 
             //  Update ONLY allowed fields
-            existingUser.Username = dto.Username ?? existingUser.Username;
+            var newUsername = string.IsNullOrWhiteSpace(dto.Username) ? existingUser.Username : dto.Username.Trim();
+            if (UsernameTaken(newUsername, existingUser.UserID))
+                return BadRequest("This username is already taken");
+            existingUser.Username = newUsername;
             existingUser.Email = dto.Email ?? existingUser.Email;
             existingUser.FirstName = dto.FirstName ?? existingUser.FirstName;
             existingUser.LastName = dto.LastName ?? existingUser.LastName;
@@ -791,7 +816,7 @@ namespace ClassSystemAPI.Controllers
             //  Password logic
             if (!string.IsNullOrWhiteSpace(dto.PasswordHash))
             {
-                existingUser.PasswordHash = dto.PasswordHash;
+                existingUser.PasswordHash = PasswordHasher.Hash(dto.PasswordHash);
             }
             else
             {
@@ -936,6 +961,12 @@ namespace ClassSystemAPI.Controllers
 
 
 
+
+        private bool UsernameTaken(string username, int? exceptUserId)
+        {
+            int excluded = exceptUserId ?? 0;
+            return db.Users.Any(u => u.Username == username && u.UserID != excluded);
+        }
 
         private bool UserExists(int id)
         {

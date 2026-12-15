@@ -135,7 +135,8 @@ namespace ClassSystemAPI.Controllers
             if (announcement == null)
                 return NotFound();
 
-            db.Announcements.Remove(announcement);
+            // Not deleted: it expires now, so it moves to the Expired list
+            announcement.ExpiryDate = DateTime.Now;
             db.SaveChanges();
 
             return Ok(announcement);

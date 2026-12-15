@@ -207,8 +207,9 @@
     <Compile Include="Controllers\UsersController.cs" />
     <Compile Include="Controllers\ValuesController.cs" />
     <Compile Include="Controllers\WebsiteCoursesController.cs" />
-	<Compile Include="Models\DTOs\ResourceDecisionDto.cs" />
-	<Compile Include="Models\DTOs\ResourceRequestCreateDto.cs" />
+    <Compile Include="Helpers\PasswordHasher.cs" />
+    <Compile Include="Models\DTOs\ResourceDecisionDto.cs" />
+    <Compile Include="Models\DTOs\ResourceRequestCreateDto.cs" />
     <Compile Include="Models\Announcement.cs" />
     <Compile Include="Models\Attendance.cs" />
     <Compile Include="Models\CartResource.cs" />

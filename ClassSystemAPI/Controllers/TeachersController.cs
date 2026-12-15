@@ -293,11 +293,13 @@ namespace ClassSystemAPI.Controllers
             if (teacher == null)
                 return NotFound();
 
-            // Note: This endpoint deletes only the teacher record (not the associated User).
-            db.Teachers.Remove(teacher);
+            // Nothing is deleted: the teacher's login is switched off instead
+            var user = db.Users.Find(id);
+            if (user != null)
+                user.IsActive = false;
             db.SaveChanges();
 
-            return Ok(new { Message = "Teacher record deleted successfully" });
+            return Ok(new { Message = "Teacher deactivated" });
         }
 
         // GET: api/Teachers/{teacherId}/Courses/Students
@@ -724,12 +726,15 @@ namespace ClassSystemAPI.Controllers
             // 5. ClassSchedules are course-level (not per-student) — do NOT deactivate here,
             // as that would affect every other student still enrolled in this course.
 
-            // 6. Soft delete this student's Attendance
-            // NOTE: currently scoped by StudentID only — this will affect attendance
-            // across ALL of the student's courses, not just this one, until we can
-            // scope by SessionID -> QRSession -> ClassSchedule -> CourseID.
+            // 6. Soft delete this student's Attendance for THIS course only
+            // (Attendance -> QRSession -> CourseID)
+            var courseSessionIds = db.QRSessions
+                .Where(q => q.CourseID == courseId)
+                .Select(q => q.SessionID)
+                .ToList();
+
             var attendances = db.Attendances
-                .Where(a => a.StudentID == studentId)
+                .Where(a => a.StudentID == studentId && courseSessionIds.Contains(a.SessionID))
                 .ToList();
             foreach (var att in attendances)
                 att.IsActive = false;

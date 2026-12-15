@@ -15,6 +15,9 @@ namespace ClassSystemAPI.Models
         
         public string PasswordHash { get; set; }
 
+        //never send this to the browser
+        public bool ShouldSerializePasswordHash() { return false; }
+
         [Required, MaxLength(100), EmailAddress]
         public string Email { get; set; }
 

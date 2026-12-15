@@ -83,7 +83,7 @@ namespace ClassSystemAPI.Controllers
             if (existing == null)
                 return NotFound();
 
-            db.WebsiteCourses.Remove(existing);
+            existing.IsActive = false;
             db.SaveChanges();
 
             return Ok();

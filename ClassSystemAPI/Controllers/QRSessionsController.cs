@@ -142,7 +142,7 @@ namespace ClassSystemAPI.Controllers
                 return NotFound();
             }
 
-            db.QRSessions.Remove(qrSession);
+            qrSession.IsActive = false;
             db.SaveChanges();
 
             return Ok(qrSession);

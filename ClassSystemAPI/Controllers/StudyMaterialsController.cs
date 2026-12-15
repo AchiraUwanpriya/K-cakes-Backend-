@@ -414,8 +414,8 @@ namespace ClassSystemAPI.Controllers
                 return NotFound();
             }
 
-            // Perform permanent delete (hard delete)
-            db.StudyMaterials.Remove(material);
+            // Hide it instead of deleting it
+            material.IsVisible = false;
 
             try
             {
@@ -427,7 +427,7 @@ namespace ClassSystemAPI.Controllers
                 return InternalServerError(ex);
             }
 
-            return Ok(new { Message = "Study material permanently deleted", materialId = id });
+            return Ok(new { Message = "Study material hidden", materialId = id });
         }
 
         //protected override void Dispose(bool disposing)

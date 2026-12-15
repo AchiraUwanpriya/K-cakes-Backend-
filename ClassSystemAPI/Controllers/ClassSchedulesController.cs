@@ -101,7 +101,7 @@ namespace ClassSystemAPI.Controllers
             if (schedule == null)
                 return NotFound();
 
-            db.ClassSchedules.Remove(schedule);
+            schedule.IsActive = false;
             db.SaveChanges();
 
             return Ok(schedule);

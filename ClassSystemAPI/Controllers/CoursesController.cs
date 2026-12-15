@@ -31,7 +31,7 @@ namespace ClassSystemAPI.Controllers
                     c.AcademicYear,
                     c.Description,
                     c.IsActive,
-                    Subjects = c.CourseSubjects.Select(cs => new
+                    Subjects = c.CourseSubjects.Where(cs => cs.IsActive).Select(cs => new
                     {
                         cs.Subject.SubjectID,
                         cs.Subject.SubjectName,
@@ -215,16 +215,16 @@ namespace ClassSystemAPI.Controllers
                 course.Description = dto.Description;
                 course.IsActive = dto.IsActive;
 
-                // Update join table: remove existing and add new
+                // Update join table: switch links on or off, never delete them
                 var existing = db.CourseSubjects.Where(cs => cs.CourseID == id).ToList();
-                if (existing.Any())
+                foreach (var link in existing)
                 {
-                    db.CourseSubjects.RemoveRange(existing);
+                    link.IsActive = subjectIds.Contains(link.SubjectID);
                 }
 
-                if (subjectIds.Any())
+                foreach (var sid in subjectIds)
                 {
-                    foreach (var sid in subjectIds)
+                    if (!existing.Any(l => l.SubjectID == sid))
                     {
                         db.CourseSubjects.Add(new CourseSubjects { CourseID = id, SubjectID = sid });
                     }
@@ -246,14 +246,14 @@ namespace ClassSystemAPI.Controllers
             if (course == null)
                 return NotFound();
 
-            // remove join rows first
+            // Nothing is deleted: the course and its class links are switched off
             var links = db.CourseSubjects.Where(cs => cs.CourseID == id).ToList();
-            if (links.Any())
+            foreach (var link in links)
             {
-                db.CourseSubjects.RemoveRange(links);
+                link.IsActive = false;
             }
 
-            db.Courses.Remove(course);
+            course.IsActive = false;
             db.SaveChanges();
 
             return Ok(course);

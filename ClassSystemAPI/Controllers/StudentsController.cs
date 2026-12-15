@@ -282,11 +282,13 @@ namespace ClassSystemAPI.Controllers
             if (student == null)
                 return NotFound();
 
-            // Note: We're not deleting the user, just the student record
-            db.Students.Remove(student);
+            // Nothing is deleted: the student's login is switched off instead
+            var user = db.Users.Find(student.StudentID);
+            if (user != null)
+                user.IsActive = false;
             db.SaveChanges();
 
-            return Ok(new { Message = "Student record deleted successfully" });
+            return Ok(new { Message = "Student deactivated" });
         }
 
         protected override void Dispose(bool disposing)

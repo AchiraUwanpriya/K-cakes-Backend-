@@ -101,6 +101,7 @@ namespace ClassSystemAPI.Controllers
                         e.Course.AcademicYear,
                         e.Course.Description,
                         Subjects = e.Course.CourseSubjects
+                            .Where(cs => cs.IsActive)
                             .Select(cs => new
                             {
                                 cs.Subject.SubjectID,
@@ -169,7 +170,7 @@ namespace ClassSystemAPI.Controllers
             if (enrollment == null)
                 return NotFound();
 
-            db.Enrollments.Remove(enrollment);
+            enrollment.IsActive = false;
             db.SaveChanges();
 
             return Ok(enrollment);
