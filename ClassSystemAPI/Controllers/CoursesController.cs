@@ -8,10 +8,10 @@ using System.Collections.Generic;
 
 namespace ClassSystemAPI.Controllers
 {
-    public class CoursesController : ApiController
+    public class CourseController : ApiController
     {
         private ClassSystemContext db = new ClassSystemContext();
-        public CoursesController()
+        public CourseController()
         {
             db.Configuration.LazyLoadingEnabled = false;
             db.Configuration.ProxyCreationEnabled = false;
@@ -21,8 +21,6 @@ namespace ClassSystemAPI.Controllers
         public IHttpActionResult GetCourses()
         {
             var courses = db.Courses
-                .Include(c => c.Teacher)
-                .Include(c => c.CourseSubjects.Select(cs => cs.Subject))
                 .Select(c => new
                 {
                     c.CourseID,
@@ -38,17 +36,17 @@ namespace ClassSystemAPI.Controllers
                         cs.Subject.SubjectCode,
                         cs.Subject.IsActive
                     }).ToList(),
-                    Teacher = c.Teacher == null ? null : new
+                    Teachers = c.CourseTeachers.Where(ct => ct.IsActive).Select(ct => new
                     {
-                        c.Teacher.TeacherID,
-                        User = c.Teacher.User == null ? null : new
+                        ct.Teacher.TeacherID,
+                        User = new
                         {
-                            c.Teacher.User.UserID,
-                            c.Teacher.User.Username,
-                            c.Teacher.User.FirstName,
-                            c.Teacher.User.LastName
+                            ct.Teacher.User.UserID,
+                            ct.Teacher.User.Username,
+                            ct.Teacher.User.FirstName,
+                            ct.Teacher.User.LastName
                         }
-                    }
+                    }).ToList()
                 })
                 .ToList();
 
@@ -60,8 +58,6 @@ namespace ClassSystemAPI.Controllers
         {
             var course = db.Courses
                 .Where(c => c.CourseID == id)
-                .Include(c => c.Teacher)
-                .Include(c => c.CourseSubjects.Select(cs => cs.Subject))
                 .Select(c => new
                 {
                     c.CourseID,
@@ -70,7 +66,7 @@ namespace ClassSystemAPI.Controllers
                     c.AcademicYear,
                     c.Description,
                     c.IsActive,
-                    Subjects = c.CourseSubjects.Select(cs => new
+                    Subjects = c.CourseSubjects.Where(cs => cs.IsActive).Select(cs => new
                     {
                         cs.Subject.SubjectID,
                         cs.Subject.SubjectName,
@@ -80,17 +76,17 @@ namespace ClassSystemAPI.Controllers
                         cs.Subject.MonthlyFee,
                         cs.Subject.TotalFee
                     }).ToList(),
-                    Teacher = c.Teacher == null ? null : new
+                    Teachers = c.CourseTeachers.Where(ct => ct.IsActive).Select(ct => new
                     {
-                        c.Teacher.TeacherID,
-                        User = c.Teacher.User == null ? null : new
+                        ct.Teacher.TeacherID,
+                        User = new
                         {
-                            c.Teacher.User.UserID,
-                            c.Teacher.User.Username,
-                            c.Teacher.User.FirstName,
-                            c.Teacher.User.LastName
+                            ct.Teacher.User.UserID,
+                            ct.Teacher.User.Username,
+                            ct.Teacher.User.FirstName,
+                            ct.Teacher.User.LastName
                         }
-                    }
+                    }).ToList()
                 })
                 .FirstOrDefault();
 
@@ -98,6 +94,19 @@ namespace ClassSystemAPI.Controllers
                 return NotFound();
 
             return Ok(course);
+        }
+
+        // Teacher ids from the request. Accepts TeacherIDs, or the old single TeacherID.
+        // Returns null when the request says nothing about teachers.
+        private static List<int> RequestedTeacherIds(CourseCreateDto dto)
+        {
+            if (dto.TeacherIDs != null)
+                return dto.TeacherIDs.Where(t => t != 0).Distinct().ToList();
+
+            if (dto.TeacherID != 0)
+                return new List<int> { dto.TeacherID };
+
+            return null;
         }
 
         // POST: api/Courses
@@ -121,9 +130,19 @@ namespace ClassSystemAPI.Controllers
                     return BadRequest($"Invalid SubjectIDs: {string.Join(",", missing)}");
             }
 
-            // Optional: validate Teacher exists if a non-zero TeacherID was supplied
-            if (dto.TeacherID != 0 && !db.Teachers.Any(t => t.TeacherID == dto.TeacherID))
-                return BadRequest("Invalid TeacherID.");
+            // A course needs at least one teacher
+            var teacherIds = RequestedTeacherIds(dto);
+            if (teacherIds == null || !teacherIds.Any())
+                return BadRequest("Choose at least one teacher for this course.");
+
+            var existingTeacherIds = db.Teachers
+                .Where(t => teacherIds.Contains(t.TeacherID))
+                .Select(t => t.TeacherID)
+                .ToList();
+
+            var missingTeachers = teacherIds.Except(existingTeacherIds).ToList();
+            if (missingTeachers.Any())
+                return BadRequest($"Invalid TeacherIDs: {string.Join(",", missingTeachers)}");
 
             using (var tx = db.Database.BeginTransaction())
             {
@@ -131,7 +150,6 @@ namespace ClassSystemAPI.Controllers
                 {
                     CourseName = dto.CourseName,
                     CourseCode = dto.CourseCode,
-                    TeacherID = dto.TeacherID,
                     AcademicYear = dto.AcademicYear,
                     Description = dto.Description,
                     IsActive = dto.IsActive
@@ -140,22 +158,22 @@ namespace ClassSystemAPI.Controllers
                 db.Courses.Add(course);
                 db.SaveChanges();
 
-                if (subjectIds.Any())
+                foreach (var sid in subjectIds)
                 {
-                    foreach (var sid in subjectIds)
-                    {
-                        db.CourseSubjects.Add(new CourseSubjects { CourseID = course.CourseID, SubjectID = sid });
-                    }
-                    db.SaveChanges();
+                    db.CourseSubjects.Add(new CourseSubjects { CourseID = course.CourseID, SubjectID = sid });
                 }
 
+                foreach (var tid in teacherIds)
+                {
+                    db.CourseTeachers.Add(new CourseTeacher { CourseID = course.CourseID, TeacherID = tid });
+                }
+
+                db.SaveChanges();
                 tx.Commit();
 
                 // Build response similar to GET
                 var created = db.Courses
                     .Where(c => c.CourseID == course.CourseID)
-                    .Include(c => c.CourseSubjects.Select(cs => cs.Subject))
-                    .Include(c => c.Teacher)
                     .Select(c => new
                     {
                         c.CourseID,
@@ -164,12 +182,16 @@ namespace ClassSystemAPI.Controllers
                         c.AcademicYear,
                         c.Description,
                         c.IsActive,
-                        Subjects = c.CourseSubjects.Select(cs => new
+                        Subjects = c.CourseSubjects.Where(cs => cs.IsActive).Select(cs => new
                         {
                             cs.Subject.SubjectID,
                             cs.Subject.SubjectName,
                             cs.Subject.SubjectCode
                         }).ToList(),
+                        Teachers = c.CourseTeachers.Where(ct => ct.IsActive).Select(ct => new
+                        {
+                            ct.Teacher.TeacherID
+                        }).ToList()
                     })
                     .FirstOrDefault();
 
@@ -202,20 +224,32 @@ namespace ClassSystemAPI.Controllers
                     return BadRequest($"Invalid SubjectIDs: {string.Join(",", missing)}");
             }
 
-            // Optional: validate Teacher exists if a non-zero TeacherID was supplied
-            if (dto.TeacherID != 0 && !db.Teachers.Any(t => t.TeacherID == dto.TeacherID))
-                return BadRequest("Invalid TeacherID.");
+            // null = the request did not mention teachers, so leave them as they are
+            var teacherIds = RequestedTeacherIds(dto);
+            if (teacherIds != null)
+            {
+                if (!teacherIds.Any())
+                    return BadRequest("Choose at least one teacher for this course.");
+
+                var existingTeacherIds = db.Teachers
+                    .Where(t => teacherIds.Contains(t.TeacherID))
+                    .Select(t => t.TeacherID)
+                    .ToList();
+
+                var missingTeachers = teacherIds.Except(existingTeacherIds).ToList();
+                if (missingTeachers.Any())
+                    return BadRequest($"Invalid TeacherIDs: {string.Join(",", missingTeachers)}");
+            }
 
             using (var tx = db.Database.BeginTransaction())
             {
                 course.CourseName = dto.CourseName;
                 course.CourseCode = dto.CourseCode;
-                course.TeacherID = dto.TeacherID;
                 course.AcademicYear = dto.AcademicYear;
                 course.Description = dto.Description;
                 course.IsActive = dto.IsActive;
 
-                // Update join table: switch links on or off, never delete them
+                // Class links: switch on or off, never delete
                 var existing = db.CourseSubjects.Where(cs => cs.CourseID == id).ToList();
                 foreach (var link in existing)
                 {
@@ -227,6 +261,24 @@ namespace ClassSystemAPI.Controllers
                     if (!existing.Any(l => l.SubjectID == sid))
                     {
                         db.CourseSubjects.Add(new CourseSubjects { CourseID = id, SubjectID = sid });
+                    }
+                }
+
+                // Teacher links: switch on or off, never delete
+                if (teacherIds != null)
+                {
+                    var existingTeachers = db.CourseTeachers.Where(ct => ct.CourseID == id).ToList();
+                    foreach (var link in existingTeachers)
+                    {
+                        link.IsActive = teacherIds.Contains(link.TeacherID);
+                    }
+
+                    foreach (var tid in teacherIds)
+                    {
+                        if (!existingTeachers.Any(l => l.TeacherID == tid))
+                        {
+                            db.CourseTeachers.Add(new CourseTeacher { CourseID = id, TeacherID = tid });
+                        }
                     }
                 }
 
@@ -246,9 +298,13 @@ namespace ClassSystemAPI.Controllers
             if (course == null)
                 return NotFound();
 
-            // Nothing is deleted: the course and its class links are switched off
-            var links = db.CourseSubjects.Where(cs => cs.CourseID == id).ToList();
-            foreach (var link in links)
+            // Nothing is deleted: the course and its links are switched off
+            foreach (var link in db.CourseSubjects.Where(cs => cs.CourseID == id).ToList())
+            {
+                link.IsActive = false;
+            }
+
+            foreach (var link in db.CourseTeachers.Where(ct => ct.CourseID == id).ToList())
             {
                 link.IsActive = false;
             }
@@ -256,7 +312,7 @@ namespace ClassSystemAPI.Controllers
             course.IsActive = false;
             db.SaveChanges();
 
-            return Ok(course);
+            return Ok(new { course.CourseID, course.IsActive });
         }
     }
 }

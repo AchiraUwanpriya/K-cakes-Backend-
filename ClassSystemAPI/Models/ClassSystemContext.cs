@@ -82,6 +82,8 @@ namespace ClassSystemAPI.Models
         public DbSet<CartResource> CartResources { get; set; }
         public DbSet<ResourceRequest> ResourceRequests { get; set; }
         public DbSet<ResRequestItem> ResRequestItems { get; set; }
+        public DbSet<CourseTeacher> CourseTeachers { get; set; }
+
 
         //public IEnumerable<object> QRSessionAttendances { get; internal set; }
 
@@ -107,8 +109,24 @@ namespace ClassSystemAPI.Models
 
             modelBuilder.Entity<CourseSubjects>()
                 .HasRequired(cs => cs.Subject)
-                .WithMany(s => s.CourseSubjects)
+                                .WithMany(s => s.CourseSubjects)
                 .HasForeignKey(cs => cs.SubjectID)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<CourseTeacher>()
+                .ToTable("CourseTeachers")
+                .HasKey(ct => new { ct.CourseID, ct.TeacherID });
+
+            modelBuilder.Entity<CourseTeacher>()
+                .HasRequired(ct => ct.Course)
+                .WithMany(c => c.CourseTeachers)
+                .HasForeignKey(ct => ct.CourseID)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<CourseTeacher>()
+                .HasRequired(ct => ct.Teacher)
+                .WithMany(t => t.CourseTeachers)
+                .HasForeignKey(ct => ct.TeacherID)
                 .WillCascadeOnDelete(false);
 
             base.OnModelCreating(modelBuilder);

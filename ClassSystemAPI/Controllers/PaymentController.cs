@@ -479,11 +479,13 @@ namespace ClassSystemAPI.Controllers
                 (from pay in db.Payment
                  join enr in db.Enrollments on pay.EnrollmentID equals enr.EnrollmentID
                  join course in db.Courses on enr.CourseID equals course.CourseID
-                 join teacher in db.Teachers on course.TeacherID equals teacher.TeacherID
+                 join ct in db.CourseTeachers on course.CourseID equals ct.CourseID
+                 join teacher in db.Teachers on ct.TeacherID equals teacher.TeacherID
                  join userTeacher in db.Users on teacher.TeacherID equals userTeacher.UserID
                  join student in db.Students on enr.StudentID equals student.StudentID
                  join userStudent in db.Users on student.StudentID equals userStudent.UserID
-                 where course.TeacherID == teacherId
+                 where ct.TeacherID == teacherId
+                       && ct.IsActive
                        && enr.IsActive
                        && userTeacher.UserTypeID == 2
                        && userStudent.UserTypeID == 3
@@ -495,7 +497,7 @@ namespace ClassSystemAPI.Controllers
                      pay.PaidAmount,
                      pay.BalanceAmount,
                      pay.Status,
-                     TeacherID = course.TeacherID,
+                     TeacherID = ct.TeacherID,
                      TeacherName = userTeacher.FirstName + " " + userTeacher.LastName,
                      StudentID = student.StudentID,
                      StudentName = userStudent.FirstName + " " + userStudent.LastName,
@@ -654,12 +656,9 @@ namespace ClassSystemAPI.Controllers
                  join student in db.Students on enr.StudentID equals student.StudentID
                  join userStudent in db.Users on student.StudentID equals userStudent.UserID   // Student name
                  join course in db.Courses on enr.CourseID equals course.CourseID
-                 join teacher in db.Teachers on course.TeacherID equals teacher.TeacherID
-                 join userTeacher in db.Users on teacher.TeacherID equals userTeacher.UserID  // Teacher name
                  where enr.StudentID == studentId
                        && enr.IsActive
                        && userStudent.UserTypeID == 3
-                       && userTeacher.UserTypeID == 2
                  select new
                  {
                      pay.PaymentID,
@@ -672,8 +671,10 @@ namespace ClassSystemAPI.Controllers
                      StudentName = userStudent.FirstName + " " + userStudent.LastName,
                      ParentName = student.ParentName,
                      ParentContact = student.ParentContact,
-                     TeacherID = course.TeacherID,
-                     TeacherName = userTeacher.FirstName + " " + userTeacher.LastName,
+                     Teachers = db.CourseTeachers
+                                  .Where(ct => ct.CourseID == course.CourseID && ct.IsActive)
+                                  .Select(ct => ct.Teacher.User.FirstName + " " + ct.Teacher.User.LastName)
+                                  .ToList(),
                      CourseName = course.CourseName,          // tied to enr.CourseID via the course join
                      SubjectName = db.Subjects
                                      .Where(s => s.SubjectID == enr.SubjectID)   // tied to enr.SubjectID

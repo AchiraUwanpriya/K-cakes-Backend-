@@ -12,7 +12,11 @@ namespace ClassSystemAPI.Models.DTOs
         [StringLength(20)]
         public string CourseCode { get; set; }
 
+        // Old single-teacher field, still accepted
         public int TeacherID { get; set; }
+
+        // The teachers for this course
+        public List<int> TeacherIDs { get; set; }
 
         [StringLength(20)]
         public string AcademicYear { get; set; }

@@ -12,6 +12,9 @@ namespace ClassSystemAPI
     {
         protected void Application_Start()
         {
+            // Tables are managed by hand, so stop EF from checking or changing them
+            System.Data.Entity.Database.SetInitializer<ClassSystemContext>(null);
+
             // Web API FIRST
             GlobalConfiguration.Configure(WebApiConfig.Register);
 

@@ -454,7 +454,7 @@ namespace ClassSystemAPI.Controllers
             if (!teacherExists) return NotFound();
 
             var data = db.Courses
-                .Where(c => c.TeacherID == teacherId)
+                .Where(c => c.CourseTeachers.Any(ct => ct.TeacherID == teacherId && ct.IsActive))
                 .Select(c => new
                 {
                     c.CourseID,
@@ -506,7 +506,7 @@ namespace ClassSystemAPI.Controllers
             if (!studentExists) return NotFound();
 
             var data = db.Courses
-                .Where(c => c.TeacherID == teacherId)
+                .Where(c => c.CourseTeachers.Any(ct => ct.TeacherID == teacherId && ct.IsActive))
                 .Select(c => new
                 {
                     c.CourseID,
@@ -553,7 +553,7 @@ namespace ClassSystemAPI.Controllers
         [Route("api/Teachers/{teacherId}/Courses/{courseId}/Students")]
         public IHttpActionResult GetCourseStudentsForTeacher(int teacherId, int courseId)
         {
-            var course = db.Courses.FirstOrDefault(c => c.CourseID == courseId && c.TeacherID == teacherId);
+            var course = db.Courses.FirstOrDefault(c => c.CourseID == courseId && c.CourseTeachers.Any(ct => ct.TeacherID == teacherId && ct.IsActive));
             if (course == null) return NotFound();
 
             var students = db.Enrollments
@@ -598,8 +598,24 @@ namespace ClassSystemAPI.Controllers
                 return NotFound();
 
             // 2. Validate course
-            var course = db.Courses.FirstOrDefault(c => c.CourseID == courseId && c.TeacherID == teacherId);
+            var course = db.Courses.FirstOrDefault(c => c.CourseID == courseId && c.CourseTeachers.Any(ct => ct.TeacherID == teacherId && ct.IsActive));
             if (course == null) return NotFound();
+
+            // If other teachers still teach this course, only take this teacher off it
+            var myLink = db.CourseTeachers.FirstOrDefault(ct => ct.CourseID == courseId && ct.TeacherID == teacherId);
+            if (myLink != null)
+                myLink.IsActive = false;
+
+            var otherTeachersLeft = db.CourseTeachers.Any(ct => ct.CourseID == courseId && ct.TeacherID != teacherId && ct.IsActive);
+            if (otherTeachersLeft)
+            {
+                db.SaveChanges();
+                return Ok(new
+                {
+                    Message = "Teacher removed from this course",
+                    CourseID = courseId
+                });
+            }
 
             // 3. Soft delete Enrollments
             var enrollments = db.Enrollments.Where(e => e.CourseID == courseId).ToList();

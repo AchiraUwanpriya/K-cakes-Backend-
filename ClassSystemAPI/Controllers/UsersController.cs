@@ -390,11 +390,18 @@ namespace ClassSystemAPI.Controllers
                             .Select(c =>
                             {
                                 var enrollment = activeEnrollments.First(e => e.CourseID == c.CourseID);
-                                // TeacherID = UserID
-                                var teacherUser = db.Users.FirstOrDefault(u => u.UserID == c.TeacherID);
-                                string teacherName = teacherUser != null
-                                    ? $"{teacherUser.FirstName} {teacherUser.LastName}".Trim()
-                                    : null;
+                                // Teachers come from CourseTeachers (TeacherID = UserID)
+                                var courseTeachers = db.CourseTeachers
+                                    .Where(ct => ct.CourseID == c.CourseID && ct.IsActive)
+                                    .Select(ct => new
+                                    {
+                                        ct.TeacherID,
+                                        ct.Teacher.User.FirstName,
+                                        ct.Teacher.User.LastName,
+                                        ct.Teacher.User.Username
+                                    })
+                                    .ToList();
+                                string teacherName = string.Join(", ", courseTeachers.Select(t => (t.FirstName + " " + t.LastName).Trim()));
 
                                 return new
                                 {
@@ -402,7 +409,7 @@ namespace ClassSystemAPI.Controllers
                                     c.CourseID,
                                     c.CourseName,
                                     c.CourseCode,
-                                    c.TeacherID,
+                                    Teachers = courseTeachers,
                                     TeacherName = teacherName,
                                     c.AcademicYear,
                                     c.Description,

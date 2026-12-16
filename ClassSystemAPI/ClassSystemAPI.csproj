@@ -208,6 +208,7 @@
     <Compile Include="Controllers\ValuesController.cs" />
     <Compile Include="Controllers\WebsiteCoursesController.cs" />
     <Compile Include="Helpers\PasswordHasher.cs" />
+    <Compile Include="Models\CourseTeacher.cs" />
     <Compile Include="Models\DTOs\ResourceDecisionDto.cs" />
     <Compile Include="Models\DTOs\ResourceRequestCreateDto.cs" />
     <Compile Include="Models\Announcement.cs" />

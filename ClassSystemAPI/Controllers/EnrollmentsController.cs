@@ -43,8 +43,7 @@ namespace ClassSystemAPI.Controllers
         public IHttpActionResult GetEnrollment(int id)
         {
             var enrollment = db.Enrollments
-                .Include(e => e.Course.Teacher)
-                .Include(e => e.Student)
+                 .Include(e => e.Student)
                 .Where(e => e.EnrollmentID == id)
                 .Select(e => new
                 {
@@ -57,11 +56,13 @@ namespace ClassSystemAPI.Controllers
                         e.Course.CourseID,
                         e.Course.CourseName,
                         e.Course.Description,
-                        Teacher = new
-                        {
-                            e.Course.Teacher.TeacherID,
-                            e.Course.Teacher.User.Username
-                        }
+                        Teachers = db.CourseTeachers
+                            .Where(ct => ct.CourseID == e.Course.CourseID && ct.IsActive)
+                            .Select(ct => new
+                            {
+                                ct.Teacher.TeacherID,
+                                ct.Teacher.User.Username
+                            }).ToList()
                     },
 
                     Student = new
@@ -88,7 +89,6 @@ namespace ClassSystemAPI.Controllers
             var courses = db.Enrollments
                 .Where(e => e.StudentID == studentId && e.IsActive)
                 .Include(e => e.Course.CourseSubjects.Select(cs => cs.Subject))
-                .Include(e => e.Course.Teacher.User)
                 .Select(e => new
                 {
                     e.EnrollmentID,
@@ -107,13 +107,15 @@ namespace ClassSystemAPI.Controllers
                                 cs.Subject.SubjectID,
                                 cs.Subject.Description
                             }),
-                        Teacher = e.Course.Teacher == null ? null : new
-                        {
-                            e.Course.Teacher.TeacherID,
-                            e.Course.Teacher.User.FirstName,
-                            e.Course.Teacher.User.LastName,
-                            e.Course.Teacher.User.Username
-                        }
+                        Teachers = db.CourseTeachers
+                            .Where(ct => ct.CourseID == e.Course.CourseID && ct.IsActive)
+                            .Select(ct => new
+                            {
+                                ct.Teacher.TeacherID,
+                                ct.Teacher.User.FirstName,
+                                ct.Teacher.User.LastName,
+                                ct.Teacher.User.Username
+                            }).ToList()
                     }
                 })
                 .ToList();

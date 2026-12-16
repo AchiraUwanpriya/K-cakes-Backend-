@@ -42,7 +42,6 @@ namespace ClassSystemAPI.Controllers
                         cs.Course.CourseID,
                         cs.Course.CourseName,
                         cs.Course.CourseCode,
-                        cs.Course.TeacherID,
                         cs.Course.AcademicYear,
                         cs.Course.Description,
                         cs.Course.IsActive

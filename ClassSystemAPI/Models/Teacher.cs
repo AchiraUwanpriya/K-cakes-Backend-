@@ -28,5 +28,8 @@ namespace ClassSystemAPI.Models
         public string Bio { get; set; }
 
         public virtual User User { get; set; }
+
+        public virtual ICollection<CourseTeacher> CourseTeachers { get; set; }
+
     }
 }

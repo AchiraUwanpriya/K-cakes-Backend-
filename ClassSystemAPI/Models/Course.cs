@@ -15,8 +15,6 @@ namespace ClassSystemAPI.Models
         [StringLength(20)]
         public string CourseCode { get; set; }
 
-        public int TeacherID { get; set; }
-
         [StringLength(20)]
         public string AcademicYear { get; set; }
 
@@ -26,7 +24,7 @@ namespace ClassSystemAPI.Models
 
         public virtual ICollection<CourseSubjects> CourseSubjects { get; set; }
 
-        [ForeignKey("TeacherID")]
-        public virtual Teacher Teacher { get; set; }
+        public virtual ICollection<CourseTeacher> CourseTeachers { get; set; }
+
     }
 }
