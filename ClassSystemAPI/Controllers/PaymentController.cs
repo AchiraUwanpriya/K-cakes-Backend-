@@ -379,11 +379,8 @@ namespace ClassSystemAPI.Controllers
                                 .ToList()
                 })
                 .ToList();
-            if (!payments.Any())
-                return NotFound();
             return Ok(payments);
         }
-
 
         //[HttpGet]
         //[Route("teacher/{teacherId}")]

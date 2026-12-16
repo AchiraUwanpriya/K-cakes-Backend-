@@ -184,6 +184,10 @@ namespace ClassSystemAPI.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
+            if (dto.SubjectCode != null) dto.SubjectCode = dto.SubjectCode.Trim();
+            if (CodeTaken(dto.SubjectCode, null))
+                return BadRequest("This class code is already in use");
+
             var courseIds = (dto.CourseIDs ?? new List<int>()).Distinct().ToList();
 
             // Validate provided course IDs exist
@@ -256,11 +260,23 @@ namespace ClassSystemAPI.Controllers
         }
 
 
+        // True when another class already uses this code
+        private bool CodeTaken(string code, int? exceptSubjectId)
+        {
+            if (string.IsNullOrWhiteSpace(code)) return false;
+            var c = code.Trim();
+            return db.Subjects.Any(x => x.SubjectCode == c && (exceptSubjectId == null || x.SubjectID != exceptSubjectId.Value));
+        }
+
         // PUT: api/Subjects/5
         public IHttpActionResult PutSubject(int id, Subject subject)
         {
             if (!ModelState.IsValid || id != subject.SubjectID)
                 return BadRequest();
+
+            if (subject.SubjectCode != null) subject.SubjectCode = subject.SubjectCode.Trim();
+            if (CodeTaken(subject.SubjectCode, id))
+                return BadRequest("This class code is already in use");
 
             db.Entry(subject).State = System.Data.Entity.EntityState.Modified;
             db.SaveChanges();

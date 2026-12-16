@@ -8,10 +8,10 @@ using System.Collections.Generic;
 
 namespace ClassSystemAPI.Controllers
 {
-    public class CourseController : ApiController
+    public class CoursesController : ApiController
     {
         private ClassSystemContext db = new ClassSystemContext();
-        public CourseController()
+        public CoursesController()
         {
             db.Configuration.LazyLoadingEnabled = false;
             db.Configuration.ProxyCreationEnabled = false;
@@ -109,6 +109,14 @@ namespace ClassSystemAPI.Controllers
             return null;
         }
 
+        // True when another course already uses this code
+        private bool CodeTaken(string code, int? exceptCourseId)
+        {
+            if (string.IsNullOrWhiteSpace(code)) return false;
+            var c = code.Trim();
+            return db.Courses.Any(x => x.CourseCode == c && (exceptCourseId == null || x.CourseID != exceptCourseId.Value));
+        }
+
         // POST: api/Courses
         public IHttpActionResult PostCourse(CourseCreateDto dto)
         {
@@ -129,6 +137,10 @@ namespace ClassSystemAPI.Controllers
                 if (missing.Any())
                     return BadRequest($"Invalid SubjectIDs: {string.Join(",", missing)}");
             }
+
+            if (dto.CourseCode != null) dto.CourseCode = dto.CourseCode.Trim();
+            if (CodeTaken(dto.CourseCode, null))
+                return BadRequest("This course code is already in use");
 
             // A course needs at least one teacher
             var teacherIds = RequestedTeacherIds(dto);
@@ -223,6 +235,10 @@ namespace ClassSystemAPI.Controllers
                 if (missing.Any())
                     return BadRequest($"Invalid SubjectIDs: {string.Join(",", missing)}");
             }
+
+            if (dto.CourseCode != null) dto.CourseCode = dto.CourseCode.Trim();
+            if (CodeTaken(dto.CourseCode, id))
+                return BadRequest("This course code is already in use");
 
             // null = the request did not mention teachers, so leave them as they are
             var teacherIds = RequestedTeacherIds(dto);

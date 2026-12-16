@@ -139,7 +139,9 @@ namespace ClassSystemAPI.Controllers
                 db.Payment.Add(new Payment
                 {
                     EnrollmentID = enrollment.EnrollmentID,
-                    TotalAmount = subj.MonthlyFee.Value + months * 4,
+                    TotalAmount = subj.TotalFee.HasValue && subj.TotalFee.Value > 0
+                        ? subj.TotalFee.Value
+                        : subj.MonthlyFee.Value * months * 4,
                     PaidAmount = 0,
                     Status = "PENDING",
                     CreatedDate = DateTime.Now
